@@ -19,16 +19,23 @@ def index():
 
 @app.route('/downloadMP3', methods=['POST'])
 def downloadMP3():
-    print("DEINE MOM")
-
     link = request.get_json()["ytLink"]
+    song_name = request.get_json()["songName"]
+    artist_name = request.get_json()["artistName"]
+    album_name = request.get_json()["albumName"]
 
-    print(link)
+    download_mp3_from_youtube(
+        link,
+        song_name,
+        artist_name,
+        album_name
+    )
 
-    download_mp3_from_youtube(link)
-
-    return send_file(f"output/currentSong.mp3", mimetype='audio/mpeg', as_attachment=True)
-
+    return send_file(
+        f"output/{song_name} - {artist_name}.mp3",
+        mimetype='audio/mpeg',
+        as_attachment=True
+    )
 
 
 if __name__ == '__main__':

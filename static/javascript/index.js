@@ -1,42 +1,60 @@
 
 
-document.getElementById("urlDownload").addEventListener("submit", async function (event) {
+async function downloadSong(event) {
+    try {
+        event.preventDefault();
 
-    event.preventDefault()
+        console.log("Start download");
 
-    let url = document.getElementById("urlInput").value;
+        let urlInput = document.getElementById("urlInput").value;
+        let songName = document.getElementById("songName").value;
+        let artistName = document.getElementById("artistName").value;
+        let albumName = document.getElementById("albumName").value;
 
-    const formData = {
-        ytLink: url
-    }
-
-    const response = await fetch('http://127.0.0.1:5000/downloadMP3', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(formData)
-    })
-    .then(async response => {
-        try {
-            if (response.ok) {
-                // Download the file from the server
-                const blob = await response.blob(); // Get the response as a Blob (binary data)
-                const url = window.URL.createObjectURL(blob); // Create a temporary URL for the Blob
-                const a = document.createElement('a'); // Create an anchor element
-                a.href = url;
-                a.download = 'deinSong.mp3'; // TODO: Maybe make name dynamic. Get title from server and input it here
-                document.body.appendChild(a); // Append the anchor to the DOM
-                a.click(); // Trigger the download
-                a.remove(); // Remove the anchor from the DOM
-                window.URL.revokeObjectURL(url); // Clean up the object URL
-
-                console.log("File downloaded successfully");
-            } else {
-                console.error("Failed to download the file:", response.statusText);
-            }
-        } catch (error) {
-            console.log("An error occured", error);
+        const formData = {
+            ytLink: urlInput,
+            songName: songName,
+            artistName: artistName,
+            albumName: albumName
         }
-    })
-})
+
+        const response = await fetch('http://127.0.0.1:5000/downloadMP3', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(formData)
+        })
+
+        if (!response.ok) {
+            throw new Error('Server error: ' + response.status);
+        }
+
+        const contentDisposition = response.headers.get('Content-Disposition');
+        let filename = 'deinSong.mp3';
+
+        if (contentDisposition) {
+            const match = contentDisposition.match(/filename="?(.+?)"?$/);
+            if (match) {
+                filename = match[1]
+            }
+        }
+
+        const blob = await response.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url)
+
+        console.log("Download successful");
+
+    } catch (error) {
+        console.log("Download error:", error)
+    }
+}
+
+document.getElementById("urlDownload").addEventListener('submit', downloadSong);

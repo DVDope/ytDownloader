@@ -5,6 +5,16 @@ from pytubefix.exceptions import VideoUnavailable, PytubeFixError
 from pydub import AudioSegment
 from pydub.exceptions import CouldntEncodeError
 
+from mutagen.easyid3 import EasyID3
+
+
+def delete_all_files_in_output_folder():
+    for file_name in os.listdir(f"output/"):
+        try:
+            os.remove(f"output/{file_name}")
+        except PermissionError:
+            print("Permission denied for file:", file_name)
+
 
 def m4a_to_mp3(input_file: str, output_file: str) -> None:
     """
@@ -19,7 +29,11 @@ def m4a_to_mp3(input_file: str, output_file: str) -> None:
     try:
         m4a_file = AudioSegment.from_file(input_file)
 
-        m4a_file.export(output_file, format="mp3")
+        m4a_file.export(
+            output_file,
+            format="mp3",
+            parameters=["-q:a", "0"]
+        )
     except FileNotFoundError:
         print("File not found")
     except AttributeError:
@@ -30,7 +44,23 @@ def m4a_to_mp3(input_file: str, output_file: str) -> None:
         os.remove(f"output/currentSong.m4a")
 
 
-def download_using_pytube(link: str):
+def add_mp3_metadata(song_name: str, artist_name: str, album_name: str):
+    audio = EasyID3("output/currentSong.mp3")
+
+    audio["title"] = song_name
+    audio["artist"] = artist_name
+    audio["album"] = album_name
+
+    audio.save()
+
+
+def rename_mp3_file(song_name: str, artist_name: str):
+    os.rename('output/currentSong.mp3', f'output/{song_name} - {artist_name}.mp3')
+
+
+def download_using_pytube(link: str, song_name: str, artist_name: str, album_name: str):
+    delete_all_files_in_output_folder()
+
     yt = YouTube(link)
 
     # Check if the YouTube link is valid
@@ -55,7 +85,7 @@ def download_using_pytube(link: str):
 
     # Get first result from search query. The search query should only find one result anyway!
     try:
-        video = yt.streams.filter(only_audio=True).first()
+        video = yt.streams.filter(only_audio=True).order_by('abr').desc().first()
     except VideoUnavailable:
         print("This video is not available! Might be a YouTube-Kids error...")
         return -1
@@ -68,13 +98,15 @@ def download_using_pytube(link: str):
     # Transform the m4a file to a mp3 file
     m4a_to_mp3(f"output/currentSong.m4a", f"output/currentSong.mp3")
 
-    print(yt.title + " has been downloaded to " + destination)
+    add_mp3_metadata(song_name, artist_name, album_name)
+
+    rename_mp3_file(song_name, artist_name)
+
+    return 0
 
 
-def download_mp3_from_youtube(youtube_link: str) -> str:
+def download_mp3_from_youtube(youtube_link: str, song_name: str, artist_name: str, album_name: str) -> None:
     try:
-        download_using_pytube(youtube_link)
+        download_using_pytube(youtube_link, song_name, artist_name, album_name)
     except PermissionError:
         print("Failed")
-
-    pass
