@@ -1,6 +1,8 @@
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify, send_file, Response
+import os
 
-from src.download_mp3 import download_mp3_from_youtube
+from flask import Flask, render_template, request, redirect, url_for, session, jsonify, send_file, Response, after_this_request
+
+from src.download_mp3 import DownloadMp3
 
 
 app = Flask(__name__, static_folder='static')
@@ -24,19 +26,20 @@ def downloadMP3():
     artist_name = request.get_json()["artistName"]
     album_name = request.get_json()["albumName"]
 
-    download_mp3_from_youtube(
-        link,
-        song_name,
-        artist_name,
-        album_name
-    )
+    downloader = DownloadMp3()
+    downloader.run(link, song_name, artist_name, album_name)
+
+    file_path = f"output/{song_name} - {artist_name}.mp3"
 
     return send_file(
-        f"output/{song_name} - {artist_name}.mp3",
+        file_path,
         mimetype='audio/mpeg',
         as_attachment=True
     )
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    app.run(
+        debug=True,
+        use_reloader=True,
+    )

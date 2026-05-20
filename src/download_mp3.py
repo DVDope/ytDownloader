@@ -1,112 +1,64 @@
 import os
-
-from pytubefix import YouTube
-from pytubefix.exceptions import VideoUnavailable, PytubeFixError
-from pydub import AudioSegment
-from pydub.exceptions import CouldntEncodeError
-
 from mutagen.easyid3 import EasyID3
 
-
-def delete_all_files_in_output_folder():
-    for file_name in os.listdir(f"output/"):
-        try:
-            os.remove(f"output/{file_name}")
-        except PermissionError:
-            print("Permission denied for file:", file_name)
+import yt_dlp
 
 
-def m4a_to_mp3(input_file: str, output_file: str) -> None:
-    """
-    This function takes in two file paths, one for the input and one for the output. The input file should be a M4A
-    file. The output file will be a MP3 file. The M4A file will be deleted after the conversion.
+class DownloadMp3:
+    def __init__(self):
+        self.main_output_folder = "output"
+        self.base_song_name = "currentSong"
 
-    :param input_file: Filepath to M4A file which should be converted. Different file formats **could** work.
-    :param output_file: Filepath where the converted file should be saved. Will be MP3 file.
-    :return: Void
-    """
+    def _validate_output_path(self):
+        if not os.path.exists(self.main_output_folder):
+            os.makedirs(self.main_output_folder)
 
-    try:
-        m4a_file = AudioSegment.from_file(input_file)
+    def _delete_all_files_in_output_folder(self):
+        for file_name in os.listdir(f"{self.main_output_folder}/"):
+            try:
+                os.remove(f"{self.main_output_folder}/{file_name}")
+            except PermissionError:
+                print("Permission denied for file:", file_name)
 
-        m4a_file.export(
-            output_file,
-            format="mp3",
-            parameters=["-q:a", "0"]
-        )
-    except FileNotFoundError:
-        print("File not found")
-    except AttributeError:
-        print("Wrong file format")
-    except CouldntEncodeError:
-        print("Couldn't encode the file")
-    finally:
-        os.remove(f"output/currentSong.m4a")
+    def __add_mp3_metadata(self, song_name: str, artist_name: str, album_name: str) -> None:
+        audio = EasyID3(f"{self.main_output_folder}/{self.base_song_name}.mp3")
 
+        audio["title"] = song_name
+        audio["artist"] = artist_name
+        audio["album"] = album_name
 
-def add_mp3_metadata(song_name: str, artist_name: str, album_name: str):
-    audio = EasyID3("output/currentSong.mp3")
+        audio.save()
 
-    audio["title"] = song_name
-    audio["artist"] = artist_name
-    audio["album"] = album_name
+    def __rename_mp3_file(self, song_name: str, artist_name: str) -> None:
+        os.rename(f"{self.main_output_folder}/{self.base_song_name}.mp3", f"{self.main_output_folder}/{song_name} - {artist_name}.mp3")
 
-    audio.save()
+    def _download(
+            self,
+            youtube_link: str,
+            song_name: str,
+            artist_name: str,
+            album_name: str
+    ) -> None:
 
+        download_options = {
+            "format": "bestaudio/best",
+            "noplaylist": True,
+            "postprocessors": [{
+                'key': 'FFmpegExtractAudio',
+                'preferredcodec': 'mp3',
+                'preferredquality': '320'
+            }],
+            "outtmpl": f"{self.main_output_folder}/{self.base_song_name}",
+        }
 
-def rename_mp3_file(song_name: str, artist_name: str):
-    os.rename('output/currentSong.mp3', f'output/{song_name} - {artist_name}.mp3')
+        with yt_dlp.YoutubeDL(download_options) as ydl:
+            ydl.download([youtube_link])
 
+        self.__add_mp3_metadata(song_name, artist_name, album_name)
 
-def download_using_pytube(link: str, song_name: str, artist_name: str, album_name: str):
-    delete_all_files_in_output_folder()
+        self.__rename_mp3_file(song_name, artist_name)
 
-    yt = YouTube(link)
-
-    # Check if the YouTube link is valid
-    try:
-        is_valid = True
-
-        if not yt.watch_url:
-            is_valid = False
-
-        if not yt.title:
-            is_valid = False
-    except VideoUnavailable:
-        print("Video is unavailable!")
-        return 1
-    except PytubeFixError:
-        print("There is an error with PyTube!")
-        return 1
-
-    if not is_valid:
-        print("URL is not valid or unavailable!")
-        return 2
-
-    # Get first result from search query. The search query should only find one result anyway!
-    try:
-        video = yt.streams.filter(only_audio=True).order_by('abr').desc().first()
-    except VideoUnavailable:
-        print("This video is not available! Might be a YouTube-Kids error...")
-        return -1
-
-    # Resulting files will be placed within the current session id folder
-    destination = f"output/"
-
-    out_file = video.download(output_path=destination, filename='currentSong.m4a')  # Save file to "output/currentSong.m4a"
-
-    # Transform the m4a file to a mp3 file
-    m4a_to_mp3(f"output/currentSong.m4a", f"output/currentSong.mp3")
-
-    add_mp3_metadata(song_name, artist_name, album_name)
-
-    rename_mp3_file(song_name, artist_name)
-
-    return 0
-
-
-def download_mp3_from_youtube(youtube_link: str, song_name: str, artist_name: str, album_name: str) -> None:
-    try:
-        download_using_pytube(youtube_link, song_name, artist_name, album_name)
-    except PermissionError:
-        print("Failed")
+    def run(self, youtube_link: str, song_name: str, artist_name: str, album_name: str) -> None:
+        self._validate_output_path()
+        self._delete_all_files_in_output_folder()
+        self._download(youtube_link, song_name, artist_name, album_name)
