@@ -2,3 +2,4 @@ flask
 pytubefix
 pydub
 mutagen
+yt-dlp

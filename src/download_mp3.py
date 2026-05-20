@@ -5,6 +5,8 @@ from pytubefix.exceptions import VideoUnavailable, PytubeFixError
 from pydub import AudioSegment
 from pydub.exceptions import CouldntEncodeError
 
+import yt_dlp
+
 from mutagen.easyid3 import EasyID3
 
 
@@ -105,8 +107,38 @@ def download_using_pytube(link: str, song_name: str, artist_name: str, album_nam
     return 0
 
 
+def validate_output_path():
+    if not os.path.exists("output"):
+        os.makedirs("output")
+
+
+def download_using_yt_dlp(youtube_link: str, song_name: str, artist_name: str, album_name: str) -> None:
+    download_options = {
+        "format": "bestaudio/best",
+        "noplaylist": True,
+        "postprocessors": [{
+            'key': 'FFmpegExtractAudio',
+            'preferredcodec': 'mp3',
+            'preferredquality': '320'
+        }],
+        "outtmpl": "output/currentSong"
+    }
+
+    with yt_dlp.YoutubeDL(download_options) as ydl:
+        ydl.download([youtube_link])
+
+    add_mp3_metadata(song_name, artist_name, album_name)
+
+    rename_mp3_file(song_name, artist_name)
+
+
 def download_mp3_from_youtube(youtube_link: str, song_name: str, artist_name: str, album_name: str) -> None:
-    try:
-        download_using_pytube(youtube_link, song_name, artist_name, album_name)
-    except PermissionError:
-        print("Failed")
+    delete_all_files_in_output_folder()
+
+    validate_output_path()
+
+    download_using_yt_dlp(youtube_link, song_name, artist_name, album_name)
+    # try:
+    #     download_using_pytube(youtube_link, song_name, artist_name, album_name)
+    # except PermissionError:
+    #     print("Failed")
